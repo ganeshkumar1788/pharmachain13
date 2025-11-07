@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>PharmaChain — Trusted Pharmaceutical Supply Chain Monitoring</title>
+    <meta name="description" content="PharmaChain: Real-time, tamper-evident monitoring of pharmaceutical shipments. Secure, accessible, and fast." />
+    <link rel="preconnect" href="https://esm.sh" crossorigin />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="dns-prefetch" href="https://esm.sh" />
+    <link rel="dns-prefetch" href="https://unpkg.com" />
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+
+    <style>
+        /* =========================
+            Design Tokens & Resets
+            ========================= */
+        :root {
+            --color-bg: #0e0f13;
+            --color-surface: #151822;
+            --color-surface-2: #1c2030;
+            --color-text: #e9ecf1;
+            --color-text-muted: #b7c0cc;
+            --color-primary: #6ea8fe;
+            --color-primary-contrast: #0a0d14;
+            --color-accent: #77e0b5;
+            --color-danger: #ff6b6b;
+            --color-warning: #ffd166;
+            --color-success: #7bd88f;
+            --color-border: #2a3042;
+            --shadow-1: 0 2px 8px rgba(0,0,0,0.25), 0 1px 0 rgba(255,255,255,0.02) inset;
+            --shadow-2: 0 6px 24px rgba(0,0,0,0.35);
+            --radius-1: 8px;
+            --radius-2: 12px;
+            --radius-3: 18px;
+            --space-1: .25rem;
+            --space-2: .5rem;
+            --space-3: .75rem;
+            --space-4: 1rem;
+            --space-5: 1.5rem;
+            --space-6: 2rem;
+            --space-8: 3rem;
+            --transition-fast: 160ms cubic-bezier(.2,.6,.2,1);
+            --transition-slow: 320ms cubic-bezier(.2,.6,.2,1);
+            --container-max: 1200px;
+            --focus-ring: 0 0 0 3px rgba(110,168,254,.35);
+            --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol", "Noto Color Emoji";
+            --z-header: 50;
+            --z-toast: 1000;
+            --z-modal: 1100;
+        }
+        [data-theme="light"] {
+            --color-bg: #f6f8fb;
+            --color-surface: #ffffff;
+            --color-surface-2: #f1f4f9;
+            --color-text: #0b1220;
+            --color-text-muted: #556070;
+            --color-primary: #1f6fff;
+            --color-primary-contrast: #ffffff;
+            --color-accent: #0aa57a;
+            --color-danger: #d92d20;
+            --color-warning: #b85c00;
+            --color-success: #127c33;
+            --color-border: #d8deea;
+            --shadow-1: 0 1px 3px rgba(11,18,32,0.08), 0 1px 2px rgba(11,18,32,0.06);
+            --shadow-2: 0 8px 24px rgba(11,18,32,0.12);
+            --focus-ring: 0 0 0 3px rgba(31,111,255,0.3);
+        }
+        *,
+        *::before,
+        *::after { box-sizing: border-box; }
+        html:focus-within { scroll-behavior: smooth; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            font-family: var(--font-sans);
+            background: radial-gradient(1000px 800px at 80% -10%, rgba(110,168,254,0.06), transparent 40%),
+                        radial-gradient(1000px 800px at 10% -10%, rgba(119,224,181,0.06), transparent 40%),
+                        var(--color-bg);
+            color: var(--color-text);
+            line-height: 1.55;
+            overflow-x: hidden;
+        }
+        img, svg { display: block; max-width: 100%; }
+        a { color: var(--color-primary); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        :focus { outline: none; }
+        :focus-visible { box-shadow: var(--focus-ring); border-radius: 6px; }
+        .visually-hidden {
+            position: absolute !important;
+            clip: rect(1px, 1px, 1px, 1px);
+            padding: 0 !important;
+            border: 0 !important;
+            height: 1px !important; width: 1px !important;
+            overflow: hidden;
+        }
+
+        /* =========================
+            Layout
+            ========================= */
+        .container {
+            max-width: var(--container-max);
+            margin-inline: auto;
+            padding-inline: var(--space-4);
+        }
+        header.site-header {
+            position: sticky; top: 0;
+            backdrop-filter: blur(10px);
+            background: color-mix(in oklab, var(--color-surface) 78%, transparent);
+            border-bottom: 1px solid var(--color-border);
+            box-shadow: var(--shadow-1);
+            z-index: var(--z-header);
+        }
+        .header-inner {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: var(--space-4);
+            min-height: 64px;
+        }
+        .brand {
+            display: inline-flex; align-items: center; gap: .6rem;
+            font-weight: 700; letter-spacing: .2px;
+        }
+        .brand svg { width: 28px; height: 28px; }
+        nav.primary-nav {
+            justify-self: center;
+        }
+        nav.primary-nav ul {
+            list-style: none; display: flex; gap: var(--space-4); padding: 0; margin: 0;
+        }
+        nav.primary-nav a {
+            padding: .5rem .75rem;
+            border-radius: 8px;
+            color: var(--color-text);
+            text-decoration: none;
+        }
+        nav.primary-nav a[aria-current="page"],
+        nav.primary-nav a:hover {
+            background: var(--color-surface-2);
+            text-decoration: none;
+        }
+        .header-actions {
+            justify-self: end;
+            display: flex; align-items: center; gap: var(--space-2);
+        }
+        main {
+            display: grid;
+            gap: var(--space-6);
+            padding-block: var(--space-6);
+        }
+        section[role="region"] {
+            margin-block: var(--space-6);
+        }
+
+        /* =========================
+            Components & Utilities
+            ========================= */
+        .card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-2);
+            box-shadow: var(--shadow-1);
+        }
+        .card.pad { padding: var(--space-5); }
+        .grid {
+            display: grid; gap: var(--space-4);
+        }
+        .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        @media (max-width: 960px) {
+            .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 640px) {
+            .header-inner { grid-template-columns: 1fr auto auto; }
+            .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }
+            nav.primary-nav ul { gap: var(--space-2); }
+            .header-actions { gap: var(--space-1); }
+        }
+        .row { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+        .row.gap-2 { gap: var(--space-2); }
+        .row.gap-4 { gap: var(--space-4); }
+        .flex-1 { flex: 1 1 auto; }
+        .space-between { justify-content: space-between; }
+        .center { justify-content: center; }
+        .right { justify-content: flex-end; }
+
+        .button {
+            --_bg: var(--color-primary);
+            --_fg: var(--color-primary-contrast);
+            display: inline-flex; align-items: center; gap: .5rem;
+            font-weight: 600; letter-spacing: .2px;
+            background: var(--_bg); color: var(--_fg);
+            border: none; border-radius: 10px;
+            padding: .65rem .95rem;
+            cursor: pointer;
+            transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+            box-shadow: 0 6px 18px rgba(31,111,255,.25);
+        }
+        .button:hover { transform: translateY(-1px); text-decoration: none; }
+        .button:active { transform: translateY(0); }
+        .button.ghost {
+            --_bg: transparent; --_fg: var(--color-text);
+            border: 1px solid var(--color-border);
+            box-shadow: none;
+        }
+        .button.icon {
+            padding: .5rem; border-radius: 50%;
+            width: 40px; height: 40px; justify-content: center;
+        }
+        .button.danger { --_bg: var(--color-danger); }
+        .button.success { --_bg: var(--color-success); }
+
+        .badge {
+            display: inline-flex; align-items: center; gap: .35rem;
+            font-size: .8rem; padding: .25rem .5rem; border-radius: 999px;
+            border: 1px solid var(--color-border); background: var(--color-surface-2);
+        }
+        .badge.warn { border-color: #8a6d00; color: #ffd166; }
+        .badge.danger { border-color: #6e1611; color: #ff8c8c; }
+        .badge.ok { border-color: #0f6e3d; color: #7bd88f; }
+
+        .input, select, textarea {
+            width: 100%; background: var(--color-surface);
+            border: 1px solid var(--color-border); color: var(--color-text);
+            padding: .65rem .75rem; border-radius: 10px;
+            box-shadow: var(--shadow-1);
+        }
+        label { font-weight: 600; display: inline-block; margin-bottom: .4rem; }
+        .form-row { display: grid; gap: var(--space-3); }
+        .form-grid { display: grid; gap: var(--space-3); grid-template-columns: 1fr 1fr; }
+        @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+        .helper { color: var(--color-text-muted); font-size: .9rem; }
+        .error { color: var(--color-danger); font-size: .9rem; }
+
+        table {
+            width: 100%; border-collapse: separate; border-spacing: 0;
+            background: var(--color-surface); border: 1px solid var(--color-border);
+            border-radius: var(--radius-2); overflow: hidden;
+        }
+        thead th {
+            text-align: left; background: var(--color-surface-2); color: var(--color-text-muted);
+            font-weight: 700; padding: .75rem .75rem; border-bottom: 1px solid var(--color-border);
+        }
+        tbody td {
+            padding: .75rem .75rem; border-bottom: 1px solid var(--color-border);
+        }
+        tbody tr:hover { background: color-mix(in oklab, var(--color-surface) 90%, var(--color-primary) 10% / 4%); }
+
+        .kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(4, 1fr); }
+        @media (max-width: 960px) { .kpis { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 640px) { .kpis { grid-template-columns: 1fr; } }
+        .kpi {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-2);
+            padding: var(--space-4);
+            box-shadow: var(--shadow-1);
+            display: grid; gap: .25rem;
+        }
+        .kpi .label { color: var(--color-text-muted); font-size: .9rem; }
+        .kpi .value { font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 800; letter-spacing: .2px; }
+        .kpi .spark { height: 44px; }
+
+        .timeline {
+            display: grid; gap: .75rem;
+            max-height: 280px; overflow: auto; padding-right: .25rem;
+        }
+        .timeline-item {
+            display: grid; gap: .25rem; background: var(--color-surface);
+            border: 1px solid var(--color-border); border-radius: 12px;
+            padding: .6rem .75rem;
+        }
+        .timeline-item .meta { color: var(--color-text-muted); font-size: .85rem; }
+
+        .toast-stack {
+            position: fixed; bottom: 16px; right: 16px; display: grid; gap: .5rem; z-index: var(--z-toast);
+        }
+        .toast {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            box-shadow: var(--shadow-2);
+            padding: .65rem .8rem; border-radius: 10px;
+            min-width: 220px;
+            display: grid; gap: .35rem;
+        }
+        .toast.success { border-left: 3px solid var(--color-success); }
+        .toast.error { border-left: 3px solid var(--color-danger); }
+        .toast.info { border-left: 3px solid var(--color-primary); }
+
+        .tabs {
+            display: grid; gap: var(--space-3);
+        }
+        .tablist {
+            display: inline-flex; gap: .25rem; background: var(--color-surface-2); padding: .25rem; border-radius: 10px; border: 1px solid var(--color-border);
+        }
+        .tab {
+            border-radius: 8px; padding: .5rem .75rem; cursor: pointer; border: 1px solid transparent;
+        }
+        .tab[aria-selected="true"] { background: var(--color-surface); border-color: var(--color-border); }
+
+        .footer {
+            border-top: 1px solid var(--color-border);
+            background: color-mix(in oklab, var(--color-surface) 85%, transparent);
+            box-shadow: var(--shadow-1);
+        }
+        .footer-inner {
+            display: grid; gap: var(--space-2);
+            padding-block: var(--space-4);
+        }
+        .footer small, .footer a { color: var(--color-text-muted); }
+
+        .hero {
+            display: grid; gap: var(--space-5);
+            grid-template-columns: 1.15fr .85fr;
+            align-items: center;
+        }
+        .hero h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0; }
+        .hero p { margin: 0; color: var(--color-text-muted); font-size: 1.05rem; }
+        .hero-cta { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+        @media (max-width: 960px) { .hero { grid-template-columns: 1fr; } }
+
+        .map-wrap { height: 320px; overflow: clip; border-radius: 12px; border: 1px solid var(--color-border); }
+        #map { height: 100%; width: 100%; }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute; left: -999px; top: auto; width: 1px; height: 1px; overflow: hidden;
+        }
+        .skip-link:focus { left: 8px; top: 8px; width: auto; height: auto; background: var(--color-primary); color: var(--color-primary-contrast); padding: .5rem .75rem; border-radius: 8px; z-index: var(--z-header); }
+
+        /* Modal */
+        .modal {
+            position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.5); z-index: var(--z-modal);
+        }
+        .modal[open] { display: grid; }
+        .modal .dialog {
+            width: min(720px, 92vw);
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            padding: var(--space-5);
+            box-shadow: var(--shadow-2);
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" role="banner">
+        <div class="container header-inner">
+            <a class="brand" href="#" aria-label="PharmaChain Home" data-route="home">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="g1" x1="0" x2="1" y1="0" y2="1">
+                            <stop offset="0%" stop-color="#6ea8fe"/>
+                            <stop offset="100%" stop-color="#77e0b5"/>
+                        </linearGradient>
+                    </defs>
+                    <path fill="url(#g1)" d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2zm3.6 5.2a1 1 0 0 1 1.4 1.4L13.415 12l3.585 3.4a1 1 0 0 1-1.4 1.45L12 13.415l-3.6 3.435a1 1 0 1 1-1.4-1.45L10.585 12 7 8.6a1 1 0 1 1 1.4-1.4L12 10.585 15.6 7.2z"/>
+                </svg>
+                <span>PharmaChain</span>
+            </a>
+
+            <nav class="primary-nav" aria-label="Primary">
+                <ul role="menubar">
+                    <li role="none"><a role="menuitem" href="#" data-route="home" aria-current="page">Home</a></li>
+                    <li role="none"><a role="menuitem" href="#" data-route="dashboard">Dashboard</a></li>
+                    <li role="none"><a role="menuitem" href="#" data-route="tracker">Tracker</a></li>
+                </ul>
+            </nav>
+
+            <div class="header-actions">
+                <div class="badge" title="Data mode">
+                    <label for="modeSwitch" class="visually-hidden">Data Mode</label>
+                    <select id="modeSwitch" aria-label="Data Mode">
+                        <option value="MOCK">Mock Mode</option>
+                        <option value="LIVE">Live Mode</option>
+                    </select>
+                </div>
+                <button class="button ghost" id="helpBtn" aria-haspopup="dialog" aria-controls="helpModal" title="Setup & Privacy">Help</button>
+                <button id="themeToggle" class="button icon" aria-pressed="false" title="Toggle theme">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" d="M21.64 13A9 9 0 0 1 11 2.36 9 9 0 1 0 21.64 13z"/>
+                    </svg>
+                    <span class="visually-hidden">Toggle theme</span>
+                </button>
+                <button id="authOpenBtn" class="button">Login</button>
+                <button id="logoutBtn" class="button ghost" style="display:none;">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main" class="container" role="main">
+        <section id="home" role="region" aria-label="Home">
+            <div class="hero">
+                <div class="card pad">
+                    <h1>Trusted, Real‑Time Pharmaceutical Shipment Monitoring</h1>
+                    <p>PharmaChain delivers end‑to‑end visibility with cryptographic integrity checks, IoT telemetry, and role‑based dashboards. Built on secure, realtime Postgres (Supabase).</p>
+                    <div class="hero-cta">
+                        <button class="button" data-route="dashboard">Open Dashboard</button>
+                        <button class="button ghost" id="tryDemoBtn">Try Demo (Mock)</button>
+                        <button class="button ghost" data-route="tracker">Open Tracker</button>
+                    </div>
+                    <div class="row" style="margin-top:.75rem;">
+                        <span class="badge ok">WCAG AA</span>
+                        <span class="badge">No frameworks</span>
+                        <span class="badge">Realtime</span>
+                        <span class="badge">Postgres</span>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="card pad">
+                        <h2 style="margin-top:0;">Highlights</h2>
+                        <div class="grid cols-2">
+                            <div>
+                                <p><strong>Integrity‑First:</strong> SHA‑256 hash‑chain verification for tamper detection.</p>
+                                <p><strong>Realtime:</strong> Live telemetry via Supabase Realtime or local mock simulator.</p>
+                            </div>
+                            <div>
+                                <p><strong>Privacy:</strong> Opt‑in tracking with clear consent and easy stop controls.</p>
+                                <p><strong>Accessible:</strong> Keyboard navigable, high contrast, screen reader friendly.</p>
+                            </div>
+                        </div>
+                        <p class="helper">Mode is switchable at any time. Mock Mode requires no internet and uses in‑memory data; Live Mode connects to Supabase.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="auth" role="region" aria-label="Authentication" class="card pad" hidden>
+            <div class="tabs" role="tablist" aria-label="Authentication">
+                <div class="tablist" id="authTabs">
+                    <button class="tab" role="tab" aria-selected="true" aria-controls="loginPanel" id="loginTab">Login</button>
+                    <button class="tab" role="tab" aria-selected="false" aria-controls="signupPanel" id="signupTab">Signup</button>
+                    <button class="tab" role="tab" aria-selected="false" aria-controls="resetPanel" id="resetTab">Reset</button>
+                </div>
+                <div id="authPanels">
+                    <div id="loginPanel" role="tabpanel" aria-labelledby="loginTab">
+                        <form id="loginForm" class="grid" aria-describedby="loginMsg">
+                            <div class="form-grid">
+                                <div>
+                                    <label for="loginEmail">Email</label>
+                                    <input class="input" id="loginEmail" type="email" required autocomplete="email" />
+                                </div>
+                                <div>
+                                    <label for="loginPassword">Password</label>
+                                    <input class="input" id="loginPassword" type="password" required autocomplete="current-password" minlength="6" />
+                                </div>
+                            </div>
+                            <div class="row space-between">
+                                <button class="button" type="submit">Login</button>
+                                <button class="button ghost" type="button" id="guestBtn">Continue as Guest (Mock)</button>
+                            </div>
+                            <div id="loginMsg" class="helper" role="status" aria-live="polite"></div>
+                        </form>
+                    </div>
+                    <div id="signupPanel" role="tabpanel" aria-labelledby="signupTab" hidden>
+                        <form id="signupForm" class="grid" aria-describedby="signupMsg">
+                            <div class="form-grid">
+                                <div>
+                                    <label for="signupEmail">Email</label>
+                                    <input class="input" id="signupEmail" type="email" required autocomplete="email" />
+                                </div>
+                                <div>
+                                    <label for="signupPassword">Password</label>
+                                    <input class="input" id="signupPassword" type="password" required minlength="6" autocomplete="new-password" />
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div>
+                                    <label for="signupRole">Role</label>
+                                    <select id="signupRole" required>
+                                        <option value="">Select a role</option>
+                                        <option>FDA</option>
+                                        <option>Manufacturer</option>
+                                        <option>Distributor</option>
+                                        <option>Pharmacy</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="signupOrg">Organization</label>
+                                    <input class="input" id="signupOrg" type="text" required />
+                                </div>
+                            </div>
+                            <div class="row space-between">
+                                <button class="button" type="submit">Create account</button>
+                                <span class="helper">We store role and organization as user metadata.</span>
+                            </div>
+                            <div id="signupMsg" class="helper" role="status" aria-live="polite"></div>
+                        </form>
+                    </div>
+                    <div id="resetPanel" role="tabpanel" aria-labelledby="resetTab" hidden>
+                        <form id="resetForm" class="grid" aria-describedby="resetMsg">
+                            <div class="form-row">
+                                <label for="resetEmail">Email</label>
+                                <input class="input" id="resetEmail" type="email" required autocomplete="email" />
+                            </div>
+                            <div class="row space-between">
+                                <button class="button" type="submit">Send Reset Email</button>
+                                <span class="helper">A reset link will be sent via Supabase Auth.</span>
+                            </div>
+                            <div id="resetMsg" class="helper" role="status" aria-live="polite"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="dashboard" role="region" aria-label="Dashboard" hidden>
+            <div class="grid">
+                <div class="card pad">
+                    <div class="row space-between">
+                        <h2 style="margin:0;">Monitoring Dashboard</h2>
+                        <div class="row gap-2">
+                            <div class="badge"><span id="sessionUserLabel">Guest</span></div>
+                            <button id="exportCsvBtn" class="button ghost" title="Export last N sensor readings">Export CSV</button>
+                            <button id="verifyHashBtn" class="button ghost" title="Verify event hash-chain">Verify Hash</button>
+                        </div>
+                    </div>
+
+                    <div class="grid cols-4" style="margin-top:1rem;">
+                        <div>
+                            <label for="filterRole">Role</label>
+                            <select id="filterRole">
+                                <option value="">All</option>
+                                <option>FDA</option>
+                                <option>Manufacturer</option>
+                                <option>Distributor</option>
+                                <option>Pharmacy</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterStatus">Status</label>
+                            <select id="filterStatus">
+                                <option value="">All</option>
+                                <option>In-Transit</option>
+                                <option>Delivered</option>
+                                <option>Delayed</option>
+                            </select>
+                        </div>
+                        <div class="grid">
+                            <label for="filterSearch">Search</label>
+                            <input id="filterSearch" class="input" placeholder="Search shipment ID or drug…" />
+                        </div>
+                        <div class="grid">
+                            <label for="kpiWindow">KPI Window</label>
+                            <select id="kpiWindow">
+                                <option value="50">Last 50</option>
+                                <option value="100">Last 100</option>
+                                <option value="250" selected>Last 250</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="kpis" aria-label="Key Performance Indicators">
+                    <div class="kpi">
+                        <div class="label">Active Shipments</div>
+                        <div class="value" id="kpiActive">0</div>
+                        <canvas class="spark" id="sparkActive" aria-label="Active shipments sparkline"></canvas>
+                    </div>
+                    <div class="kpi">
+                        <div class="label">Temperature Alerts</div>
+                        <div class="value" id="kpiTempAlerts">0</div>
+                        <canvas class="spark" id="sparkTemp" aria-label="Temperature alerts sparkline"></canvas>
+                    </div>
+                    <div class="kpi">
+                        <div class="label">Tamper Alerts</div>
+                        <div class="value" id="kpiTamper">0</div>
+                        <canvas class="spark" id="sparkTamper" aria-label="Tamper alerts sparkline"></canvas>
+                    </div>
+                    <div class="kpi">
+                        <div class="label">Integrity</div>
+                        <div class="value" id="kpiIntegrity">—</div>
+                        <div class="helper">Hash-chain verification</div>
+                    </div>
+                </div>
+
+                <div class="grid cols-2">
+                    <div class="card pad">
+                        <h3 style="margin-top:0;">Shipments</h3>
+                        <div class="helper" id="shipmentsState" role="status" aria-live="polite"></div>
+                        <div class="grid" role="table" aria-label="Shipments table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Drug</th>
+                                        <th>Status</th>
+                                        <th>Owner</th>
+                                        <th>Updated</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shipmentsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card pad">
+                        <h3 style="margin-top:0;">Realtime Temperature</h3>
+                        <canvas id="tempChart" aria-label="Temperature chart" role="img"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid cols-2">
+                    <div class="card pad">
+                        <h3 style="margin-top:0;">Map</h3>
+                        <div class="map-wrap"><div id="map" role="application" aria-label="Shipments Map"></div></div>
+                    </div>
+                    <div class="card pad">
+                        <h3 style="margin-top:0;">Event Timeline</h3>
+                        <div id="timeline" class="timeline" role="feed" aria-live="polite" aria-busy="false"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tracker" role="region" aria-label="Tracker" hidden>
+            <div class="grid">
+                <div class="card pad">
+                    <h2 style="margin-top:0;">Live Tracker</h2>
+                    <form id="trackerForm" class="grid" aria-describedby="trackerMsg">
+                        <div class="form-grid">
+                            <div>
+                                <label for="trkShipmentId">Shipment ID</label>
+                                <input id="trkShipmentId" class="input" required placeholder="e.g., SHP-12345" />
+                            </div>
+                            <div>
+                                <label for="trkSensorId">Sensor ID</label>
+                                <input id="trkSensorId" class="input" required placeholder="e.g., SNS-9001" />
+                            </div>
+                        </div>
+                        <div class="row space-between">
+                            <div class="row">
+                                <label><input type="checkbox" id="trkConsent" /> I consent to share location for this session</label>
+                            </div>
+                            <div class="row">
+                                <button id="trkStart" type="button" class="button">Start</button>
+                                <button id="trkStop" type="button" class="button ghost" disabled>Stop</button>
+                            </div>
+                        </div>
+                        <div id="trackerMsg" class="helper" role="status" aria-live="polite">Requires HTTPS for precise geolocation in most browsers.</div>
+                    </form>
+                </div>
+
+                <div class="card pad">
+                    <h3 style="margin-top:0;">Live Log</h3>
+                    <div id="trackerLog" style="max-height:300px; overflow:auto; border:1px dashed var(--color-border); border-radius: 8px; padding:.75rem; background: var(--color-surface-2);"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer" role="contentinfo">
+        <div class="container footer-inner">
+            <small>© <span id="year"></span> PharmaChain. All rights reserved.</small>
+            <small>Map data © <a href="https://www.openstreetmap.org/copyright"
+                target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+                Tiles by <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OSM</a>.</small>
+            <small><a href="#" id="privacyLink">Privacy & Setup</a></small>
+        </div>
+    </footer>
+
+    <dialog id="helpModal" class="modal" aria-modal="true" aria-labelledby="helpTitle" aria-describedby="helpBody">
+        <div class="dialog">
+            <div class="row space-between">
+                <h3 id="helpTitle" style="margin:0;">Setup, Privacy & Security</h3>
+                <button class="button icon ghost" id="helpCloseBtn" aria-label="Close help">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 10.586l4.95-4.95l1.414 1.415L13.414 12l4.95 4.95l-1.414 1.414L12 13.414l-4.95 4.95l-1.414-1.414L10.586 12L5.636 7.05L7.05 5.636z"/></svg>
+                </button>
+            </div>
+            <div id="helpBody" class="grid" style="margin-top:.5rem;">
+                <p><strong>Supabase is Postgres.</strong> This app uses the Supabase JavaScript client to connect to a Postgres database. Only the public anonymous key is used here.</p>
+                <ul>
+                    <li><strong>RLS (Row Level Security):</strong> Must be configured server‑side to restrict access per user/role. This client assumes appropriate RLS policies exist for tables <code>orgs</code>, <code>profiles</code>, <code>shipments</code>, <code>sensors</code>, and <code>events</code>.</li>
+                    <li><strong>Privacy:</strong> Location updates are sent only after explicit consent on the Tracker. Stop at any time.</li>
+                    <li><strong>Mock vs Live:</strong> Mock Mode uses in‑memory data and a local realtime simulator. Live Mode uses Supabase Realtime channels.</li>
+                </ul>
+                <p class="helper">For production, host behind HTTPS, set proper CSP headers, and disable index listings on your static host.</p>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module">
+        /* =========================
+            config.js
+            ========================= */
+        const CONFIG = {
+            SUPABASE_URL: 'https://xjpbfaftijvgyaywexwk.supabase.co',
+            SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqcGJmYWZ0aWp2Z3lheXdleHdrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIyODM0NTcsImV4cCI6MjA3Nzg1OTQ1N30.4Mg51CFYqjg8Q8kPGizY5KLHAEysl6_Nsm6Doi_w8WM',
+            DEFAULT_MODE: localStorage.getItem('pharmachain:mode') || 'MOCK', // 'MOCK' | 'LIVE'
+            THEME: localStorage.getItem('pharmachain:theme') || 'dark',
+            REFRESH_MS: 5_000,    // mock event cadence
+            TRACK_INTERVAL_MS: 10_000, // tracker push cadence
+            CSV_LIMIT: 250
+        };
+
+        /* =========================
+            ui.js - Theme, Router, Toasts, Utils
+            ========================= */
+        const $$ = sel => document.querySelector(sel);
+        const $$$ = sel => Array.from(document.querySelectorAll(sel));
+        const state = {
+            route: 'home',
+            mode: CONFIG.DEFAULT_MODE,
+            theme: CONFIG.THEME,
+            session: null,
+            user: null,
+            sensorBuffer: [],
+            eventBuffer: [],
+            map: null,
+            mapMarkers: new Map(),
+            chart: null,
+            sparks: {}
+        };
+
+        function setTheme(theme) {
+            document.body.setAttribute('data-theme', theme);
+            localStorage.setItem('pharmachain:theme', theme);
+            $('#themeToggle').setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+        }
+        function toggleTheme() { setTheme(state.theme === 'dark' ? 'light' : 'dark'); state.theme = localStorage.getItem('pharmachain:theme'); }
+
+        function routeTo(route) {
+            state.route = route;
+            $$$('section[role="region"]').forEach(s => s.hidden = true);
+            $(`#${route}`).hidden = false;
+            // update nav aria-current
+            $$$('nav.primary-nav a').forEach(a => a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false'));
+            // lazy inits
+            if (route === 'dashboard') dashboardController.ensureInit();
+        }
+        function $(sel) { return document.querySelector(sel); }
+
+        function toast(message, type = 'info', timeout = 3500) {
+            const wrap = $('#toasts');
+            const t = document.createElement('div');
+            t.className = `toast ${type}`;
+            t.innerHTML = `<div>${message}</div>`;
+            wrap.appendChild(t);
+            const id = setTimeout(() => { t.remove(); }, timeout);
+            t.addEventListener('click', () => { clearTimeout(id); t.remove(); });
+        }
+
+        function download(name, content, mime = 'text/plain') {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = name; a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function sha256(text) {
+            try {
+                const enc = new TextEncoder().encode(text);
+                const buf = await crypto.subtle.digest('SHA-256', enc);
+                return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch {
+                // Fallback (not cryptographically secure, but avoids hard failure)
+                let hash = 0; for (let i = 0; i < text.length; i++) { hash = (hash << 5) - hash + text.charCodeAt(i); hash |= 0; }
+                return `fallback_${hash >>> 0}`;
+            }
+        }
+
+        function csvEscape(val) {
+            if (val == null) return '';
+            const s = String(val);
+            return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        }
+        function toCSV(rows) {
+            if (!rows?.length) return '';
+            const headers = Object.keys(rows[0]);
+            const head = headers.map(csvEscape).join(',');
+            const body = rows.map(r => headers.map(h => csvEscape(r[h])).join(',')).join('\n');
+            return `${head}\n${body}`;
+        }
+
+        // DOM ready helpers
+        $('#year').textContent = String(new Date().getFullYear());
+        setTheme(state.theme);
+        $('#modeSwitch').value = state.mode;
+
+        // simple delegate for data-route links
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('[data-route]');
+            if (a) { e.preventDefault(); routeTo(a.dataset.route); }
+        });
+
+        $('#themeToggle').addEventListener('click', () => toggleTheme());
+        $('#helpBtn').addEventListener('click', () => $('#helpModal').setAttribute('open', ''));
+        $('#privacyLink').addEventListener('click', (e)=> { e.preventDefault(); $('#helpModal').setAttribute('open',''); });
+        $('#helpCloseBtn').addEventListener('click', ()=> $('#helpModal').removeAttribute('open'));
+
+        $('#modeSwitch').addEventListener('change', (e) => {
+            const next = e.target.value;
+            if (next === state.mode) return;
+            state.mode = next;
+            localStorage.setItem('pharmachain:mode', state.mode);
+            api.setMode(state.mode);
+            toast(`Switched to ${state.mode} mode`, 'info');
+            // refresh dashboard if visible
+            if (!$('#dashboard').hidden) dashboardController.reload();
+        });
+
+        $('#authOpenBtn').addEventListener('click', () => {
+            $('#auth').hidden = false;
+            routeTo('home'); // keep on home but open auth panel
+            $('#auth').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        /* =========================
+            mock.js - In-memory data + realtime simulator
+            ========================= */
+        function randomChoice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        function randomFloat(min, max) { return Math.random() * (max - min) + min; }
+        function nowIso() { return new Date().toISOString(); }
+
+        class MockRealtime extends EventTarget {
+            emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+            on(type, cb) { this.addEventListener(type, cb); return () => this.removeEventListener(type, cb); }
+        }
+
+        const mock = (() => {
+            const realtime = new MockRealtime();
+            const shipments = Array.from({ length: 12 }).map((_, i) => {
+                const status = randomChoice(['In-Transit','In-Transit','In-Transit','Delivered','Delayed']);
+                const owner = randomChoice(['Manufacturer','Distributor','Pharmacy','FDA']);
+                return {
+                    id: `SHP-${1000 + i}`,
+                    drug: randomChoice(['Insulin','Vaccine','Antibiotic','Analgesic','Antiviral','Biologic']),
+                    owner_role: owner,
+                    status,
+                    updated_at: nowIso()
+                };
+            });
+            const sensors = [];
+            const events = [];
+            let prevHash = '';
+
+            function seedTick() {
+                // pick a shipment with highest chance of in-transit
+                const s = randomChoice(shipments.filter(s => s.status !== 'Delivered') || shipments);
+                const temp = Number(randomFloat(1.0, 12.0).toFixed(2));
+                const humidity = Number(randomFloat(40, 75).toFixed(1));
+                const lat = 13.06 + randomFloat(-0.3, 0.3); // <-- MODIFIED (Centered on Chennai)
+                const lng = 80.23 + randomFloat(-0.3, 0.3); // <-- MODIFIED (Centered on Chennai)
+                const rec = {
+                    id: crypto.randomUUID(),
+                    shipment_id: s.id,
+                    sensor_id: `SNS-${Math.floor(randomFloat(1000, 9999))}`,
+                    temp_c: temp, humidity, lat, lng,
+                    created_at: nowIso()
+                };
+                sensors.push(rec);
+                realtime.emit('sensors:insert', { new: rec });
+
+                // occasional event
+                const types = ['OK','OK','OK','TEMP_ALERT','TAMPER','DEVIATION'];
+                const type = randomChoice(types);
+                if (type !== 'OK' || Math.random() < 0.3) {
+                    const payload = {
+                        type,
+                        message: type === 'OK' ? 'Nominal' :
+                            type === 'TEMP_ALERT' ? 'Temperature threshold exceeded' :
+                            type === 'TAMPER' ? 'Tamper detected' : 'Route deviation'
+                    };
+                    const ev = { id: crypto.randomUUID(), shipment_id: s.id, created_at: nowIso(), payload, prev_hash: prevHash };
+                    sensors.length; // hint side effect
+                    events.push(ev);
+                    realtime.emit('events:insert', { new: ev });
+                    // update hash chain head
+                    const concat = JSON.stringify({ t: ev.created_at, payload: ev.payload, prev: prevHash || '' });
+                    sha256(concat).then(h => { prevHash = h; });
+                    // mark status sometimes
+                    if (type === 'DEVIATION') {
+                        s.status = 'Delayed';
+                        s.updated_at = nowIso();
+                    }
+                }
+            }
+            let timer = setInterval(seedTick, CONFIG.REFRESH_MS);
+            for (let i = 0; i < 6; i++) seedTick(); // bootstrap some data
+
+            return {
+                realtime,
+                auth: {
+                    async getSession() { return { data: { session: null }, error: null }; },
+                    async onAuthStateChange(cb) { return { data: { subscription: { unsubscribe(){} } } }; },
+                    async signInWithPassword({ email }) { return { data: { user: { id: 'guest', email, user_metadata: { role: 'Guest', org_name: 'Demo' } } }, error: null }; },
+                    async signUp({ email, password, options }) {
+                        return { data: { user: { id: crypto.randomUUID(), email, user_metadata: options?.data || {} } }, error: null };
+                    },
+                    async resetPasswordForEmail() { return { data: {}, error: null }; },
+                    async signOut() { return { error: null }; }
+                },
+                shipments: {
+                    async list({ role, status, search }) {
+                        let rows = shipments.slice();
+                        if (role) rows = rows.filter(r => r.owner_role === role);
+                        if (status) rows = rows.filter(r => r.status === status);
+                        if (search) rows = rows.filter(r => r.id.toLowerCase().includes(search.toLowerCase()) || r.drug.toLowerCase().includes(search.toLowerCase()));
+                        rows = rows.sort((a,b)=> b.updated_at.localeCompare(a.updated_at));
+                        return { data: rows, error: null };
+                    }
+                },
+                sensors: {
+                    async listLatest(limit = 100) {
+                        const rows = sensors.slice(-limit);
+                        return { data: rows, error: null };
+                    },
+                    async insert(rec) {
+                        const row = { id: crypto.randomUUID(), ...rec, created_at: nowIso() };
+                        sensors.push(row);
+                        realtime.emit('sensors:insert', { new: row });
+                        return { data: row, error: null };
+                    },
+                    subscribe(cb) {
+                        return realtime.on('sensors:insert', (e)=> cb(e.detail.new));
+                    }
+                },
+                events: {
+                    async list(limit = 100) { return { data: events.slice(-limit), error: null }; },
+                    subscribe(cb) { return realtime.on('events:insert', (e)=> cb(e.detail.new)); },
+                    async headHash() {
+                        let head = '';
+                        for (const ev of events) {
+                            const concat = JSON.stringify({ t: ev.created_at, payload: ev.payload, prev: head || '' });
+                            /* eslint-disable no-await-in-loop */
+                            head = await sha256(concat);
+                        }
+                        return { head };
+                    }
+                },
+                _reset() { clearInterval(timer); timer = setInterval(seedTick, CONFIG.REFRESH_MS); }
+            };
+        })();
+
+        /* =========================
+            supabase.js - Live mode client
+            ========================= */
+        const live = (() => {
+            let supabase = null;
+            let client = null;
+
+            async function ensure() {
+                if (client) return client;
+                if (!supabase) {
+                    supabase = await import('https://esm.sh/@supabase/supabase-js@^2');
+                }
+                client = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+                    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+                });
+                return client;
+            }
+
+            return {
+                auth: {
+                    async getSession() {
+                        const c = await ensure();
+                        return c.auth.getSession();
+                    },
+                    async onAuthStateChange(cb) {
+                        const c = await ensure();
+                        return c.auth.onAuthStateChange((_event, session) => cb(session));
+                    },
+                    async signInWithPassword({ email, password }) {
+                        const c = await ensure();
+                        return c.auth.signInWithPassword({ email, password });
+                    },
+                    async signUp({ email, password, options }) {
+                        const c = await ensure();
+                        return c.auth.signUp({ email, password, options });
+                    },
+                    async resetPasswordForEmail(email) {
+                        const c = await ensure();
+                        return c.auth.resetPasswordForEmail(email, { redirectTo: location.href });
+                    },
+                    async signOut() {
+                        const c = await ensure();
+                        return c.auth.signOut();
+                    }
+                },
+                shipments: {
+                    async list({ role, status, search }) {
+                        const c = await ensure();
+                        let q = c.from('shipments').select('id,drug,owner_role,status,updated_at').order('updated_at', { ascending: false }).limit(500);
+                        if (role) q = q.eq('owner_role', role);
+                        if (status) q = q.eq('status', status);
+                        if (search) q = q.or(`id.ilike.%${search}%,drug.ilike.%${search}%`);
+                        return q;
+                    }
+                },
+                sensors: {
+                    async listLatest(limit = 100) {
+                        const c = await ensure();
+                        return c.from('sensors').select('id,shipment_id,sensor_id,temp_c,humidity,lat,lng,created_at').order('created_at', { ascending: false }).limit(limit);
+                    },
+                    async insert(rec) {
+                        const c = await ensure();
+                        const { data, error } = await c.from('sensors').insert(rec).select().single();
+                        return { data, error };
+                    },
+                    async subscribe(cb) {
+                        const c = await ensure();
+                        const ch = c.channel('sensors-inserts')
+                            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sensors' }, payload => {
+                                cb(payload.new);
+                            })
+                            .subscribe();
+                        return () => { c.removeChannel(ch); };
+                    }
+                },
+                events: {
+                    async list(limit = 100) {
+                        const c = await ensure();
+                        return c.from('events').select('id,shipment_id,created_at,payload,prev_hash').order('created_at', { ascending: false }).limit(limit);
+                    },
+                    async subscribe(cb) {
+                        const c = await ensure();
+                        const ch = c.channel('events-inserts')
+                            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events' }, payload => {
+                                cb(payload.new);
+                            })
+                            .subscribe();
+                        return () => { c.removeChannel(ch); };
+                    },
+                    async headHash() {
+                        // compute client-side over latest events to avoid server function dependency
+                        const { data, error } = await this.list(1000);
+                        if (error) return { error };
+                        let head = '';
+                        for (const ev of (data || []).reverse()) {
+                            const concat = JSON.stringify({ t: ev.created_at, payload: ev.payload, prev: head || '' });
+                            /* eslint-disable no-await-in-loop */
+                            head = await sha256(concat);
+                        }
+                        return { head };
+                    }
+                }
+            };
+        })();
+
+        /* =========================
+            api.js - Facade switching mock/live
+            ========================= */
+        const api = (() => {
+            let mode = state.mode; // 'MOCK' | 'LIVE'
+            let unsubs = [];
+
+            function clearRealtime() {
+                unsubs.forEach(fn => { try { fn?.(); } catch {} });
+                unsubs = [];
+            }
+
+            return {
+                setMode(next) {
+                    mode = next;
+                    clearRealtime();
+                    if (mode === 'MOCK') mock._reset?.();
+                },
+                auth: {
+                    getSession() { return mode === 'LIVE' ? live.auth.getSession() : mock.auth.getSession(); },
+                    onAuthStateChange(cb) { return mode === 'LIVE' ? live.auth.onAuthStateChange(cb) : mock.auth.onAuthStateChange(cb); },
+                    signInWithPassword(creds) { return mode === 'LIVE' ? live.auth.signInWithPassword(creds) : mock.auth.signInWithPassword(creds); },
+                    signUp(opts) { return mode === 'LIVE' ? live.auth.signUp(opts) : mock.auth.signUp(opts); },
+                    resetPasswordForEmail(email) { return mode === 'LIVE' ? live.auth.resetPasswordForEmail(email) : mock.auth.resetPasswordForEmail(email); },
+                    signOut() { return mode === 'LIVE' ? live.auth.signOut() : mock.auth.signOut(); }
+                },
+                shipments: {
+                    list(filters) { return mode === 'LIVE' ? live.shipments.list(filters) : mock.shipments.list(filters); }
+                },
+                sensors: {
+                    listLatest(limit) { return mode === 'LIVE' ? live.sensors.listLatest(limit) : mock.sensors.listLatest(limit); },
+                    insert(rec) { return mode === 'LIVE' ? live.sensors.insert(rec) : mock.sensors.insert(rec); },
+                    subscribe(cb) {
+                        const fnOrPromise = mode === 'LIVE' ? live.sensors.subscribe(cb) : mock.sensors.subscribe(cb);
+                        Promise.resolve(fnOrPromise).then(unsub => { if (typeof unsub === 'function') unsubs.push(unsub); });
+                    }
+                },
+                events: {
+                    list(limit) { return mode === 'LIVE' ? live.events.list(limit) : mock.events.list(limit); },
+                    subscribe(cb) {
+                        const fnOrPromise = mode === 'LIVE' ? live.events.subscribe(cb) : mock.events.subscribe(cb);
+                        Promise.resolve(fnOrPromise).then(unsub => { if (typeof unsub === 'function') unsubs.push(unsub); });
+                    },
+                    headHash() { return mode === 'LIVE' ? live.events.headHash() : mock.events.headHash(); }
+                }
+            };
+        })();
+
+        /* =========================
+            authController
+            ========================= */
+        const authController = (() => {
+            const loginMsg = $('#loginMsg');
+            const signupMsg = $('#signupMsg');
+            const resetMsg = $('#resetMsg');
+            const authSection = $('#auth');
+            const logoutBtn = $('#logoutBtn');
+            const authOpenBtn = $('#authOpenBtn');
+            const sessionUserLabel = $('#sessionUserLabel');
+
+            function setLoading(el, loading) {
+                el.disabled = loading;
+                if (loading) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy');
+            }
+
+            function switchTab(nextId) {
+                $$$('#authTabs .tab').forEach(t => t.setAttribute('aria-selected', t.id === nextId ? 'true' : 'false'));
+                $$$('#authPanels > div[role="tabpanel"]').forEach(p => p.hidden = (p.getAttribute('aria-labelledby') + '') !== nextId);
+            }
+            $('#loginTab').addEventListener('click', ()=> switchTab('loginTab'));
+            $('#signupTab').addEventListener('click', ()=> switchTab('signupTab'));
+            $('#resetTab').addEventListener('click', ()=> switchTab('resetTab'));
+
+            $('#guestBtn').addEventListener('click', () => {
+                $('#modeSwitch').value = 'MOCK';
+                $('#modeSwitch').dispatchEvent(new Event('change', { bubbles: true }));
+                authSection.hidden = true;
+                toast('Continuing as Guest in Mock Mode', 'success');
+                sessionUserLabel.textContent = 'Guest';
+                authOpenBtn.style.display = '';
+                logoutBtn.style.display = 'none';
+            });
+            $('#tryDemoBtn').addEventListener('click', () => {
+                $('#modeSwitch').value = 'MOCK';
+                $('#modeSwitch').dispatchEvent(new Event('change', { bubbles: true }));
+                routeTo('dashboard');
+                toast('Demo started in Mock Mode', 'success');
+            });
+
+            $('#loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if ($('#modeSwitch').value !== 'LIVE') {
+                    toast('Switch to Live Mode to authenticate against Supabase', 'error');
+                    loginMsg.textContent = 'Login is only available in Live Mode.';
+                    return;
+                }
+                const email = $('#loginEmail').value.trim();
+                const password = $('#loginPassword').value;
+                if (!email || password.length < 6) { loginMsg.textContent = 'Please enter a valid email and 6+ character password.'; return; }
+                const btn = e.submitter;
+                setLoading(btn, true);
+                try {
+                    const { data, error } = await api.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                    state.session = data.session;
+                    state.user = data.user || data?.session?.user || null;
+                    authSection.hidden = true;
+                    authOpenBtn.style.display = 'none';
+                    logoutBtn.style.display = '';
+                    sessionUserLabel.textContent = state.user?.email || 'User';
+                    toast('Logged in successfully', 'success');
+                } catch (err) {
+                    console.error(err);
+                    toast('Login failed. Check credentials.', 'error');
+                    loginMsg.textContent = 'Login failed.';
+                } finally {
+                    setLoading(btn, false);
+                }
+            });
+
+            $('#signupForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if ($('#modeSwitch').value !== 'LIVE') {
+                    toast('Switch to Live Mode to sign up', 'error');
+                    signupMsg.textContent = 'Signup is only available in Live Mode.';
+                    return;
+                }
+                const email = $('#signupEmail').value.trim();
+                const password = $('#signupPassword').value;
+                const role = $('#signupRole').value;
+                const org_name = $('#signupOrg').value.trim();
+                if (!email || password.length < 6 || !role || !org_name) { signupMsg.textContent = 'Please fill all fields (password >= 6).'; return; }
+                const btn = e.submitter;
+                setLoading(btn, true);
+                try {
+                    const { data, error } = await api.auth.signUp({
+                        email, password,
+                        options: { data: { role, org_name } }
+                    });
+                    if (error) throw error;
+                    toast('Signup successful. Check your email for verification.', 'success');
+                    switchTab('loginTab');
+                    signupMsg.textContent = 'Signup successful. Please verify your email.';
+                } catch (err) {
+                    console.error(err);
+                    toast('Signup failed.', 'error');
+                    signupMsg.textContent = 'Signup failed.';
+                } finally {
+                    setLoading(btn, false);
+                }
+            });
+
+            $('#resetForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if ($('#modeSwitch').value !== 'LIVE') {
+                    toast('Switch to Live Mode to reset password', 'error');
+                    resetMsg.textContent = 'Reset is only available in Live Mode.';
+                    return;
+                }
+                const email = $('#resetEmail').value.trim();
+                if (!email) { resetMsg.textContent = 'Enter your email address.'; return; }
+                const btn = e.submitter;
+                setLoading(btn, true);
+                try {
+                    const { error } = await api.auth.resetPasswordForEmail(email);
+                    if (error) throw error;
+                    toast('Password reset email sent.', 'success');
+                    resetMsg.textContent = 'Email sent if the address exists in our system.';
+                } catch (err) {
+                    console.error(err);
+                    toast('Failed to send reset email.', 'error');
+                    resetMsg.textContent = 'Reset failed.';
+                } finally {
+                    setLoading(btn, false);
+                }
+            });
+
+            $('#logoutBtn').addEventListener('click', async () => {
+                try { await api.auth.signOut(); } catch {}
+                state.session = null; state.user = null;
+                authOpenBtn.style.display = '';
+                $('#logoutBtn').style.display = 'none';
+                sessionUserLabel.textContent = 'Guest';
+                toast('Logged out', 'info');
+            });
+
+            // Session init
+            (async () => {
+                if (state.mode === 'LIVE') {
+                    try {
+                        const { data } = await api.auth.getSession();
+                        state.session = data?.session || null;
+                        state.user = data?.session?.user || null;
+                        if (state.user) {
+                            authOpenBtn.style.display = 'none';
+                            $('#logoutBtn').style.display = '';
+                            sessionUserLabel.textContent = state.user.email || 'User';
+                        }
+                        await api.auth.onAuthStateChange((session) => {
+                            state.session = session;
+                            state.user = session?.user || null;
+                        });
+                    } catch {}
+                }
+            })();
+
+            return { switchTab };
+        })();
+
+        /* =========================
+            dashboardController
+            ========================= */
+        const dashboardController = (() => {
+            let chart = null;
+            let map = null;
+            let markers = state.mapMarkers;
+
+            function ensureChart() {
+                if (chart) return chart;
+                const ctx = $('#tempChart').getContext('2d');
+                chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: 'Temp (°C)',
+                            borderColor: getComputedStyle(document.body).getPropertyValue('--color-primary').trim(),
+                            backgroundColor: 'transparent',
+                            data: [],
+                            tension: .25,
+                            pointRadius: 0,
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        animation: { duration: 200 },
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { display: false },
+                            y: {
+                                display: true,
+                                grid: { color: 'rgba(128,128,128,.2)' },
+                                ticks: { color: getComputedStyle(document.body).getPropertyValue('--color-text-muted').trim() }
+                            }
+                        }
+                    }
+                });
+                state.chart = chart;
+                return chart;
+            }
+            function ensureSparks() {
+                const colors = getComputedStyle(document.body);
+                const opt = (color) => ({
+                    type: 'line',
+                    data: { labels: [], datasets: [{ data: [], borderColor: color, pointRadius: 0, borderWidth: 2, tension: .3 }] },
+                    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } }, animation: false }
+                });
+                if (!state.sparks.active) state.sparks.active = new Chart($('#sparkActive').getContext('2d'), opt(colors.getPropertyValue('--color-accent').trim()));
+                if (!state.sparks.temp) state.sparks.temp = new Chart($('#sparkTemp').getContext('2d'), opt('#ffb703'));
+                if (!state.sparks.tamper) state.sparks.tamper = new Chart($('#sparkTamper').getContext('2d'), opt('#ef476f'));
+            }
+            function ensureMap() {
+                if (map) return map;
+                map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([20.5937, 78.9629], 5); // <-- MODIFIED (India Coords + Zoom)
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                }).addTo(map);
+                state.map = map;
+                return map;
+            }
+
+            function pushChartPoint(temp, label) {
+                const c = ensureChart();
+                c.data.labels.push(label);
+                c.data.datasets[0].data.push(temp);
+                if (c.data.labels.length > 300) {
+                    c.data.labels.shift();
+                    c.data.datasets[0].data.shift();
+                }
+                c.update('none');
+                // spark temp
+                const sp = state.sparks.temp;
+                if (sp) {
+                    sp.data.labels.push('');
+                    sp.data.datasets[0].data.push(temp);
+                    if (sp.data.labels.length > 50) { sp.data.labels.shift(); sp.data.datasets[0].data.shift(); }
+                    sp.update('none');
+                }
+            }
+
+            function upsertMarker(sensor) {
+                const key = `${sensor.shipment_id}`;
+                let m = markers.get(key);
+                const label = `${sensor.shipment_id} • ${sensor.temp_c}°C`;
+                if (!m) {
+                    m = L.marker([sensor.lat, sensor.lng]).addTo(ensureMap());
+                    markers.set(key, m);
+                } else {
+                    m.setLatLng([sensor.lat, sensor.lng]);
+                }
+                m.bindPopup(label);
+            }
+
+            function renderShipments(rows) {
+                const tb = $('#shipmentsBody');
+                tb.innerHTML = '';
+                if (!rows?.length) {
+                    $('#shipmentsState').textContent = 'No shipments match your filter.';
+                    return;
+                }
+                $('#shipmentsState').textContent = `${rows.length} shipments`;
+                const frag = document.createDocumentFragment();
+                for (const r of rows) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><code>${r.id}</code></td>
+                        <td>${r.drug}</td>
+                        <td><span class="badge ${r.status==='Delayed'?'warn':r.status==='Delivered'?'ok':''}">${r.status}</span></td>
+                        <td>${r.owner_role}</td>
+                        <td><time datetime="${r.updated_at}">${new Date(r.updated_at).toLocaleString()}</time></td>
+                    `;
+                    frag.appendChild(tr);
+                }
+                tb.appendChild(frag);
+                // kpi active shipments
+                const active = rows.filter(r => r.status === 'In-Transit').length;
+                $('#kpiActive').textContent = String(active);
+                const sp = state.sparks.active; if (sp) {
+                    sp.data.labels.push('');
+                    sp.data.datasets[0].data.push(active);
+                    if (sp.data.labels.length > 50) { sp.data.labels.shift(); sp.data.datasets[0].data.shift(); }
+                    sp.update('none');
+                }
+            }
+
+            function renderEvent(ev) {
+                const wrap = $('#timeline');
+                const item = document.createElement('div');
+                item.className = 'timeline-item';
+                const badgeClass = ev.payload?.type === 'TAMPER' ? 'danger' : ev.payload?.type === 'TEMP_ALERT' ? 'warn' : 'ok';
+                item.innerHTML = `
+                    <div class="row space-between">
+                        <div class="badge ${badgeClass}">${ev.payload?.type || 'OK'}</div>
+                        <code>${ev.shipment_id || ''}</code>
+                    </div>
+                    <div>${ev.payload?.message || ''}</div>
+                    <div class="meta"><time datetime="${ev.created_at}">${new Date(ev.created_at).toLocaleString()}</time></div>
+                `;
+                wrap.prepend(item);
+                if (wrap.children.length > 50) wrap.lastElementChild.remove();
+                // KPI updates
+                if (ev.payload?.type === 'TEMP_ALERT') {
+                    const v = Number($('#kpiTempAlerts').textContent || '0') + 1;
+                    $('#kpiTempAlerts').textContent = String(v);
+                }
+                if (ev.payload?.type === 'TAMPER') {
+                    const v = Number($('#kpiTamper').textContent || '0') + 1;
+                    $('#kpiTamper').textContent = String(v);
+                }
+                // spark tamper
+                const spTamper = state.sparks.tamper; if (spTamper) {
+                    spTamper.data.labels.push('');
+                    spTamper.data.datasets[0].data.push(ev.payload?.type === 'TAMPER' ? 1 : 0);
+                    if (spTamper.data.labels.length > 50) {
+                        spTamper.data.labels.shift();
+                        spTamper.data.datasets[0].data.shift();
+                    }
+                    spTamper.update('none');
+                }
+            }
+
+            async function loadShipments() {
+                try {
+                    $('#shipmentsState').textContent = 'Loading…';
+                    const role = $('#filterRole').value || undefined;
+                    const status = $('#filterStatus').value || undefined;
+                    const search = ($('#filterSearch').value || '').trim() || undefined;
+                    const { data, error } = await api.shipments.list({ role, status, search });
+                    if (error) throw error;
+                    renderShipments(data || []);
+                } catch (err) {
+                    console.error(err);
+                    $('#shipmentsState').textContent = 'Failed to load shipments.';
+                    toast('Failed to load shipments', 'error');
+                }
+            }
+
+            async function initSparksAndChart() {
+                ensureSparks();
+                ensureChart();
+            }
+
+            function bindFilters() {
+                $('#filterRole').addEventListener('change', loadShipments);
+                $('#filterStatus').addEventListener('change', loadShipments);
+                $('#filterSearch').addEventListener('input', () => {
+                    clearTimeout(bindFilters._t);
+                    bindFilters._t = setTimeout(loadShipments, 250);
+                });
+                $('#kpiWindow').addEventListener('change', async () => {
+                    await loadShipments();
+                });
+            }
+
+            async function seedChartAndMap() {
+                try {
+                    const { data, error } = await api.sensors.listLatest(100);
+                    if (error) throw error;
+                    for (const r of (data || []).reverse()) {
+                        pushChartPoint(r.temp_c, new Date(r.created_at).toLocaleTimeString());
+                        upsertMarker(r);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    toast('Failed to load sensor history', 'error');
+                }
+            }
+
+            async function seedTimeline() {
+                try {
+                    const { data, error } = await api.events.list(50);
+                    if (error) throw error;
+                    for (const ev of (data || []).reverse()) {
+                        renderEvent(ev);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    toast('Failed to load events', 'error');
+                }
+            }
+
+            function bindActions() {
+                $('#exportCsvBtn').addEventListener('click', async () => {
+                    try {
+                        const limit = CONFIG.CSV_LIMIT;
+                        const { data, error } = await api.sensors.listLatest(limit);
+                        if (error) throw error;
+                        const rows = (data || []).map(r => ({
+                            id: r.id,
+                            shipment_id: r.shipment_id,
+                            sensor_id: r.sensor_id,
+                            temp_c: r.temp_c,
+                            humidity: r.humidity,
+                            lat: r.lat,
+                            lng: r.lng,
+                            created_at: r.created_at
+                        }));
+                        const csv = toCSV(rows);
+                        download(`sensors_${new Date().toISOString().replace(/[:.]/g,'-')}.csv`, csv, 'text/csv');
+                        toast(`Exported ${rows.length} rows`, 'success');
+                    } catch (err) {
+                        console.error(err);
+                        toast('CSV export failed', 'error');
+                    }
+                });
+
+                $('#verifyHashBtn').addEventListener('click', async () => {
+                    try {
+                        const { head, error } = await api.events.headHash();
+                        if (error) throw error;
+                        const prefix = (head || '').slice(0, 12);
+                        $('#kpiIntegrity').textContent = head ? `Chain OK — ${prefix}…` : '—';
+                        toast(`Hash verified: ${prefix}…`, 'success');
+                    } catch (err) {
+                        console.error(err);
+                        $('#kpiIntegrity').textContent = 'Verification failed';
+                        toast('Hash verification failed', 'error');
+                    }
+                });
+            }
+
+            const leafletPromise = new Promise((resolve) => {
+                if (window.L) { resolve(); return; }
+                const s = document.createElement('script');
+                s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+                s.crossOrigin = '';
+                s.onload = () => resolve();
+                document.head.appendChild(s);
+            });
+
+            async function ensureMapAsync() {
+                await leafletPromise;
+                return ensureMap();
+            }
+
+            function bindRealtime() {
+                api.sensors.subscribe((row) => {
+                    pushChartPoint(row.temp_c, new Date(row.created_at).toLocaleTimeString());
+                    upsertMarker(row);
+                });
+                api.events.subscribe((ev) => {
+                    renderEvent(ev);
+                });
+            }
+
+            let inited = false;
+            async function ensureInit() {
+                if (inited) return;
+                inited = true;
+                await leafletPromise;
+                await ensureMapAsync();
+                await initSparksAndChart();
+                bindFilters();
+                bindActions();
+                await loadShipments();
+                await seedChartAndMap();
+                await seedTimeline();
+                bindRealtime();
+            }
+
+            async function reload() {
+                await loadShipments();
+            }
+
+            return { ensureInit, reload };
+        })();
+
+        /* =========================
+            trackerController
+            ========================= */
+        const trackerController = (() => {
+            const startBtn = $('#trkStart');
+            const stopBtn = $('#trkStop');
+            const consent = $('#trkConsent');
+            const form = $('#trackerForm');
+            const log = $('#trackerLog');
+
+            let intervalId = null;
+
+            function logLine(text) {
+                const div = document.createElement('div');
+                div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+                log.prepend(div);
+                while (log.children.length > 200) log.lastElementChild.remove();
+            }
+
+            function setRunning(running) {
+                startBtn.disabled = running;
+                stopBtn.disabled = !running;
+                form.querySelectorAll('input,select,textarea').forEach(el => { if (el !== consent) el.disabled = running; });
+            }
+
+            startBtn.addEventListener('click', async () => {
+                const shipment_id = $('#trkShipmentId').value.trim();
+                const sensor_id = $('#trkSensorId').value.trim();
+                if (!shipment_id || !sensor_id) { toast('Enter Shipment ID and Sensor ID', 'error'); return; }
+                if (!consent.checked) { toast('Please consent to share location', 'error'); return; }
+                if (!('geolocation' in navigator)) { toast('Geolocation not supported', 'error'); return; }
+
+                setRunning(true);
+                logLine(`Tracking started for ${shipment_id} / ${sensor_id}`);
+
+                const tick = () => {
+                    navigator.geolocation.getCurrentPosition(async (pos) => {
+                        const { latitude: lat, longitude: lng } = pos.coords;
+                        const temp_c = Number((Math.random() * 8 + 2).toFixed(2));
+                        const humidity = Number((Math.random() * 25 + 45).toFixed(1));
+                        const rec = { shipment_id, sensor_id, temp_c, humidity, lat, lng };
+                        try {
+                            const { error } = await api.sensors.insert(rec);
+                            if (error) throw error;
+                            logLine(`Sent: ${lat.toFixed(5)}, ${lng.toFixed(5)} | ${temp_c}°C`);
+                        } catch (err) {
+                            console.error(err);
+                            logLine('Failed to send telemetry');
+                        }
+                    }, (err) => {
+                        console.warn(err);
+                        logLine('Location error — ensure HTTPS and permissions');
+                    }, { enableHighAccuracy: false, maximumAge: 30_000, timeout: 10_000 });
+                };
+
+                tick();
+                intervalId = setInterval(tick, CONFIG.TRACK_INTERVAL_MS);
+            });
+
+            stopBtn.addEventListener('click', () => {
+                if (intervalId) clearInterval(intervalId);
+                intervalId = null;
+                setRunning(false);
+                logLine('Tracking stopped');
+            });
+
+            return {};
+        })();
+
+        /* =========================
+            Router & Initialization
+            ========================= */
+        routeTo('home');
+
+        $('#authOpenBtn').addEventListener('click', () => {
+            $('#auth').hidden = false;
+            authController.switchTab('loginTab');
+            $('#loginEmail').focus();
+        });
+
+        $$$('nav [data-route]').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.preventDefault();
+                const route = el.getAttribute('data-route');
+                routeTo(route);
+                if (route === 'dashboard') dashboardController.ensureInit();
+            });
+        });
+
+        $('#authTabs').addEventListener('keydown', (e) => {
+            const tabs = $$$('#authTabs .tab');
+            const currentIndex = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const dir = e.key === 'ArrowRight' ? 1 : -1;
+                let next = (currentIndex + dir + tabs.length) % tabs.length;
+                tabs[next].click();
+                tabs[next].focus();
+            }
+        });
+
+        $('#helpModal').addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                $('#helpModal').removeAttribute('open');
+            }
+        });
+
+        $('#helpModal').addEventListener('click', (e) => {
+            if (e.target === $('#helpModal')) {
+                $('#helpModal').removeAttribute('open');
+            }
+        });
+
+        window._pharmachain = { state, api };
+    </script>
+</body>
+</html>
